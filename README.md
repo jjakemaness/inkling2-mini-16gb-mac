@@ -44,15 +44,31 @@ curl -fsS http://127.0.0.1:8080/v1/chat/completions \
 
 OpenAI-compatible base URL: `http://127.0.0.1:8080/v1` (model ID: `Inkling-2-Mini-EXL3`).
 
-### 3. Optional: unlock up to ~52K context on 16 GB
+### 3. Memory & Low-Context Tuning on a 16 GB Mac
 
-By default, macOS caps GPU wired memory at ~10.67 GiB on a 16 GB Mac (giving ~8.8K–10K max context with DFlash2 active at `--parallel 1`). To raise that limit to 12 GiB (resets on reboot; close heavy browser tabs/apps first):
+> **Before starting:** Close heavy apps first (browsers with many tabs, unused Electron apps like Slack/Discord/extra IDE windows, Docker, VMs). TensorFold automatically shrinks prefill scratch to `prompt_rows=128` on 16 GB (**~9.9 GiB steady / ~10.5 GiB peak** with DFlash2 active), leaving ~5.5–6 GiB for macOS and lightweight apps.
 
-```bash
-sudo sysctl iogpu.wired_limit_mb=12288
-```
+**Important:** At macOS's default GPU wired limit (~10.67 GiB), Inkling 2 Mini only gets **~5,440 tokens of context** with DFlash2 enabled. Use any of these to get more headroom or handle longer chats:
 
-Then start `tensorfold-native serve` as above.
+- **Pin GPU wired memory to 12 GiB for ~32K–52K context (with DFlash2 still on):** Close heavy apps first, then run (resets on reboot):
+  ```bash
+  sudo sysctl iogpu.wired_limit_mb=12288
+  ```
+  Do **not** set this above `12288` on a 16 GB Mac (keep at least 4 GB for macOS + other apps). To reset immediately without rebooting:
+  ```bash
+  sudo sysctl iogpu.wired_limit_mb=0
+  ```
+- **Enable built-in automatic context compaction (prevents context-overflow errors on low context):**
+  ```bash
+  inkling-serve --compact-at auto
+  ```
+- **More context + extra RAM headroom without `sudo` (disables DFlash2 drafter, ~600 MiB lighter, ~25K+ context):**
+  ```bash
+  inkling-serve --drafter none --prompt-cache-gib 0
+  ```
+- **Save context tokens on quick chat:** Add `--no-thinking` so reasoning blocks don't consume the window.
+
+> **Using Claude to set this up?** See [`CLAUDE.md`](CLAUDE.md) for agent-ready setup, heavy-app/memory-pinning guardrails, low-context workarounds, and `/memory` verification steps.
 
 ---
 
