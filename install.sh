@@ -35,6 +35,19 @@ chmod 755 "${INSTALL_DIR}/tensorfold-native"
 xattr -dr com.apple.quarantine "${INSTALL_DIR}/tensorfold-native" 2>/dev/null || true
 codesign --force --sign - "${INSTALL_DIR}/tensorfold-native" >/dev/null 2>&1 || true
 
+# Install short wrapper scripts so commands never break on copy/paste line wraps
+cat > "${INSTALL_DIR}/inkling-serve" <<'WRAPPER'
+#!/usr/bin/env bash
+exec "${HOME}/.local/bin/tensorfold-native" serve "${HOME}/models/Inkling-2-Mini-EXL3" --port 8080 --parallel 1 "$@"
+WRAPPER
+chmod 755 "${INSTALL_DIR}/inkling-serve"
+
+cat > "${INSTALL_DIR}/inkling-chat" <<'WRAPPER'
+#!/usr/bin/env bash
+exec "${HOME}/.local/bin/tensorfold-native" chat --url http://127.0.0.1:8080 "$@"
+WRAPPER
+chmod 755 "${INSTALL_DIR}/inkling-chat"
+
 # Ensure ~/.local/bin is in PATH for future zsh sessions
 if [[ -f "${HOME}/.zshrc" ]]; then
   if ! grep -q '\.local/bin' "${HOME}/.zshrc"; then
@@ -69,11 +82,13 @@ cat <<EOF
 
 Done! Start Inkling 2 Mini on your 16 GB MacBook with:
 
-  tensorfold-native serve "${MODEL_DIR}" --port 8080 --parallel 1
+  inkling-serve
 
 Then chat in another terminal:
 
-  tensorfold-native chat --url http://127.0.0.1:8080
+  inkling-chat
+
+(Open a new terminal or run 'source ~/.zshrc' first if 'inkling-serve' isn't found yet.)
 
 Optional (for up to ~52K context on 16 GB with DFlash2 still active, close heavy apps first):
 

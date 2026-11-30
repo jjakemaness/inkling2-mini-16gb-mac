@@ -14,35 +14,32 @@ Prebuilt, portable Apple Silicon (`arm64`, macOS 13.0+, M1–M6) build of **Tens
 curl -fsSL https://raw.githubusercontent.com/jjakemaness/inkling2-mini-16gb-mac/main/install.sh | bash
 ```
 
-This downloads and verifies `tensorfold-native`, installs it to `~/.local/bin/tensorfold-native`, clears Gatekeeper quarantine, and downloads `grant-ai/Inkling-2-Mini-EXL3` (~10.10 GB) to `~/models/Inkling-2-Mini-EXL3`.
+This downloads and verifies `tensorfold-native`, installs it to `~/.local/bin/tensorfold-native`, clears Gatekeeper quarantine, creates two short wrapper commands (`~/.local/bin/inkling-serve` and `~/.local/bin/inkling-chat`), and downloads `grant-ai/Inkling-2-Mini-EXL3` (~10.10 GB) to `~/models/Inkling-2-Mini-EXL3`.
 
 ---
 
 ## Running on a 16 GB MacBook
 
-### 1. Start the server (no `TF_*` env vars needed)
-
-Use `--parallel 1` for single-user use on 16 GB so the bundled NVFP4 DFlash2 drafter stays enabled:
+### 1. Start the server (Terminal 1)
 
 ```bash
-tensorfold-native serve ~/models/Inkling-2-Mini-EXL3 --port 8080 --parallel 1
+inkling-serve
 ```
 
-> **Add `--vision`** if you want to send images to the model.
-> **Do not set `TF_INK_GLOBAL_KV_FP8=1`** (removed in the latest PR `#5610` build for strict exactness; leave all `TF_*` variables unset).
+*(This runs `tensorfold-native serve ~/models/Inkling-2-Mini-EXL3 --port 8080 --parallel 1` with zero `TF_*` env vars so the bundled NVFP4 DFlash2 drafter stays enabled on 16 GB. Pass extra flags directly, e.g. `inkling-serve --vision` for images. Do not set `TF_INK_GLOBAL_KV_FP8=1`—it was removed in the latest PR `#5610` build for strict exactness.)*
 
-### 2. Chat or connect any OpenAI-compatible client
+### 2. Chat or connect any OpenAI-compatible client (Terminal 2)
 
 Terminal chat:
 ```bash
-tensorfold-native chat --url http://127.0.0.1:8080
+inkling-chat
 ```
 
 Quick API smoke test:
 ```bash
 curl -fsS http://127.0.0.1:8080/v1/chat/completions \
   -H 'Content-Type: application/json' \
-  -d '{"model":"Inkling-2-Mini-EXL3","messages":[{"role":"user","content":"Say hello in one sentence."}],"max_tokens":128,"temperature":0}'
+  -d '{"model":"Inkling-2-Mini-EXL3","messages":[{"role":"user","content":"Say hello in one sentence."}],"max_tokens":512,"temperature":0.7}'
 ```
 
 OpenAI-compatible base URL: `http://127.0.0.1:8080/v1` (model ID: `Inkling-2-Mini-EXL3`).
@@ -78,12 +75,27 @@ Then start `tensorfold-native serve` as above.
    xattr -dr com.apple.quarantine ~/.local/bin/tensorfold-native 2>/dev/null || true
    codesign --force --sign - ~/.local/bin/tensorfold-native
    ```
-3. Download the model (~10.10 GB):
+3. Create the two short helper scripts (`~/.local/bin/inkling-serve` and `~/.local/bin/inkling-chat`) so the user can launch without long copy-paste lines:
+   ```bash
+   cat > ~/.local/bin/inkling-serve <<'EOF'
+   #!/usr/bin/env bash
+   exec "${HOME}/.local/bin/tensorfold-native" serve "${HOME}/models/Inkling-2-Mini-EXL3" --port 8080 --parallel 1 "$@"
+   EOF
+   chmod 755 ~/.local/bin/inkling-serve
+
+   cat > ~/.local/bin/inkling-chat <<'EOF'
+   #!/usr/bin/env bash
+   exec "${HOME}/.local/bin/tensorfold-native" chat --url http://127.0.0.1:8080 "$@"
+   EOF
+   chmod 755 ~/.local/bin/inkling-chat
+   ```
+   Make sure `~/.local/bin` is on `PATH` in `~/.zshrc`.
+4. Download the model (~10.10 GB):
    ```bash
    uvx --from huggingface_hub hf download grant-ai/Inkling-2-Mini-EXL3 --local-dir ~/models/Inkling-2-Mini-EXL3
    ```
    *(If `hf` is already installed and working, `hf download grant-ai/Inkling-2-Mini-EXL3 --local-dir ~/models/Inkling-2-Mini-EXL3` also works.)*
-4. Start the server and run the `curl` smoke test above to confirm `exact_mode: "exact"` and `"drafts": true`.
+5. Start the server (`inkling-serve`) and run the `curl` smoke test above to confirm `exact_mode: "exact"` and `"drafts": true`.
 
 ---
 
